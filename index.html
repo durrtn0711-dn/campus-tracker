@@ -73,8 +73,13 @@ nav button{text-align:center}
 #mbox .memo-title:focus,#mbox .memo-body:focus{outline:1px solid #25313a55;outline-offset:1px}#mbox .memo-title::placeholder,#mbox .memo-body::placeholder{color:#25313a99}
 #mbox .memo-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:24px}#mbox .memo-colors{display:flex;align-items:center;gap:5px}#mbox .memo-color{width:15px;height:15px;min-height:15px;flex:none;border:1px solid #26343e55;border-radius:50%;margin:0;padding:0}#mbox .memo-color[aria-pressed=true]{outline:1px solid #26343e;outline-offset:1px}#mbox .memo-status{color:#25313a9e;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}#mbox .memo-status.bad{color:#9d251e;cursor:pointer}#mbox .memo-empty{padding:14px;background:#fff;border-radius:9px;color:var(--m)}
 @media(max-width:1100px){#mbox .notes{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:700px) and (max-width:899px){#mbox .notes{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:480px){#mbox .notes{grid-template-columns:1fr}#mbox .note{height:230px}}
+.document-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.document-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.document-card h3,.document-card p{overflow-wrap:anywhere;margin:4px 0}
+.document-share{flex-basis:100%;min-width:0}
+#document-form-message:empty{display:none}
 </style></head><body>
-<div id="topbar" hidden><span>Campus Tracker · V11</span><small id="syncstatus"></small></div><div id="subnav" hidden></div><main id="app">Memuat…</main><nav id="nav" hidden></nav><div id="mod"></div>
+<div id="topbar" hidden><span>Campus Tracker · V12</span><small id="syncstatus"></small></div><div id="subnav" hidden></div><main id="app">Memuat…</main><nav id="nav" hidden></nav><div id="mod"></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="offline.js"></script><script src="push-config.js"></script><script src="push.js"></script>
@@ -104,7 +109,7 @@ payments:{t:'Bukti Pembayaran',f:[['title','Nama pembayaran'],['category','Kateg
 courses:{t:'Jadwal Makul',f:[['name','Nama makul'],['code','Kode'],['lecturer','Dosen'],['day','Hari','sel',D],['start_time','Mulai','time'],['end_time','Selesai','time'],['room','Ruangan'],['semester','Semester','number'],['sks','SKS','number'],['note','Catatan','area']]},
 grades:{t:'Academic Progress',f:[['course_name','Mata kuliah'],['code','Kode'],['semester','Semester','number'],['sks','SKS','number'],['metode','Metode / layanan (mis. Pr · Pro)'],['letter','Nilai huruf (kosong = belum ada)','sel',['',...Object.keys(BW)]]]}
 };
-const NAV=[['dash','Dashboard','home'],['courses','Jadwal Makul','book'],['tasks','My Task','task'],['cal','My Calendar','cal'],['deadlines','Deadline','flag'],['grades','Academic Progress','cap'],['attendance','Absensi','user'],['vault','Info Akun','lock'],['payments','Bukti Pembayaran','rec'],['set','Setting','cog']];
+const NAV=[['dash','Dashboard','home'],['courses','Jadwal Makul','book'],['tasks','My Task','task'],['cal','My Calendar','cal'],['deadlines','Deadline','flag'],['documents','Berkas','clip'],['grades','Academic Progress','cap'],['attendance','Absensi','user'],['vault','Info Akun','lock'],['payments','Bukti Pembayaran','rec'],['set','Setting','cog']];
 let cache={},page='dash',user,ep,selDay=new Date().getDay(),cm=new Date(new Date().getFullYear(),new Date().getMonth(),1),cd=key(new Date());
 const load=async k=>{const{data,error}=await CT.read(k);if(error)throw error;return cache[k]=(data||[]).sort(M[k]?.sort||((a,b)=>(a.start_time||'').localeCompare(b.start_time||'')||(a.semester-b.semester)||0))};
 
@@ -116,10 +121,11 @@ async function boot(){
  setInterval(async()=>{try{await CT.flush();await Promise.all([load('tasks'),load('deadlines')]);remind()}catch(e){}},60000);remind();
  $('#nav').hidden=false;render();if(data?.session?.user)realtime();
 }
-const GROUPS=[['dash','Home','home',['dash']],['courses','Akademik','cap',['courses','grades','attendance']],['tasks','Planner','cal',['tasks','cal','deadlines']],['payments','Keuangan','rec',['payments']],['set','Lainnya','cog',['set','vault']]];const go=k=>{if(page==='vault'&&k!=='vault'){VK=null;V=[];vsh={};closeM()}page=k;render()};
+const GROUPS=[['dash','Home','home',['dash']],['courses','Akademik','cap',['courses','grades','attendance']],['tasks','Planner','cal',['tasks','cal','deadlines','documents']],['payments','Keuangan','rec',['payments']],['set','Lainnya','cog',['set','vault']]];const go=k=>{if(page==='vault'&&k!=='vault'){VK=null;V=[];vsh={};closeM()}page=k;render()};
 async function render(){
  $('#nav').innerHTML=GROUPS.map(([k,l,i,ps])=>`<button class="${ps.includes(page)?'on':''}" onclick="go('${k}')">${I(i)}<span>${l}</span></button>`).join('');const group=GROUPS.find(x=>x[3].includes(page));$('#subnav').hidden=!group||group[3].length<2;$('#subnav').innerHTML=(group?.[3]||[]).map(k=>`<button class="${k===page?'on':''}" onclick="go('${k}')">${NAV.find(x=>x[0]===k)[1]}</button>`).join('');CT.status();
  const a=$('#app');a.innerHTML='Memuat…';scrollTo(0,0);if(!navigator.onLine&&['vault','payments'].includes(page)){a.innerHTML='<div class=card><h3>Butuh koneksi internet</h3><p>Info akun dan bukti pembayaran tidak disimpan offline.</p></div>';return}
+ if(page==='documents')return pgDocuments(a);
  if(page=='dash')return dash(a);if(page=='courses')return pgCourses(a);if(page=='cal')return pgCal(a);if(page=='grades')return pgGrades(a);if(page=='vault')return pgVault(a);if(page=='set')return pgSet(a);
  const m=M[page],rows=await load(page);let top='';
  if(page=='attendance'){await load('courses');top=quick()+absSum(rows)}
@@ -128,7 +134,7 @@ async function render(){
  a.innerHTML=`<div class=row><h2>${m.t}</h2><button class=pri onclick="edit()">${I('plus',18)} Tambah</button></div>${top}${m.q?'<input id=q placeholder="Cari…" oninput="filt()">':''}<div id=list>${list(flrows(rows))}</div>`;
 }
 const stat=r=>{const d=r.due||r.deadline;if(r.status=='Selesai')return'Completed';if(!d)return'';const t=new Date(d),n=new Date();return t<n?'Overdue':t.toDateString()==n.toDateString()?'Due Today':'Upcoming'};
-function list(rows){const m=M[page];return rows.map(r=>{const s=m.done?stat(r):'';return`<div class=card style="border-left:6px solid ${s=='Overdue'?'#d33':s=='Due Today'?'#ff6e40':s=='Completed'?'#b9c0c7':'#1e3d59'};${s=='Completed'?'opacity:.6':''}"><div class=row><div><h3>${esc(m.h(r))}</h3><div class=sub>${esc(m.s(r))}</div></div>${s?`<span class="chip ${s=='Overdue'?'red':''}">${s}</span>`:''}</div><div class=row style="justify-content:flex-start;margin-top:6px">${m.done?`<button class=ic onclick="tog('${r.id}')">${I('chk',18)} ${r.status=='Selesai'?'Buka lagi':'Selesai'}</button>`:''}${r.file_path?`<button class=ic onclick="openF('${esc(r.file_path)}')">${I('clip',18)} Lihat bukti</button>`:''}<button class=ic onclick="edit('${r.id}')">${I('edit',18)}</button><button class=ic onclick="del('${r.id}')">${I('trash',18)}</button></div></div>`}).join('')||'<p class=sub>Belum ada data.</p>'}
+function list(rows){const m=M[page];return rows.map(r=>{const s=m.done?stat(r):'';return`<div class=card style="border-left:6px solid ${s=='Overdue'?'#d33':s=='Due Today'?'#ff6e40':s=='Completed'?'#b9c0c7':'#1e3d59'};${s=='Completed'?'opacity:.6':''}"><div class=row><div><h3>${esc(m.h(r))}</h3><div class=sub>${esc(m.s(r))}</div></div>${s?`<span class="chip ${s=='Overdue'?'red':''}">${s}</span>`:''}</div><div class=row style="justify-content:flex-start;margin-top:6px">${m.done?`<button class=ic onclick="tog('${r.id}')">${I('chk',18)} ${r.status=='Selesai'?'Buka lagi':'Selesai'}</button>`:''}${r.file_path?`<button class=ic onclick="openF('${esc(r.file_path)}')">${I('clip',18)} Lihat bukti</button>`:''}${page==='tasks'?`<button class=ic onclick="taskDocuments('${r.id}')">${I('clip',18)} Berkas</button>`:''}<button class=ic onclick="edit('${r.id}')">${I('edit',18)}</button><button class=ic onclick="del('${r.id}')">${I('trash',18)}</button></div></div>`}).join('')||'<p class=sub>Belum ada data.</p>'}
 const fl={tasks:'Semua',deadlines:'Semua'},FC=['Semua','Upcoming','Due Today','Overdue','Completed'];
 const flrows=rows=>fl[page]&&fl[page]!='Semua'?rows.filter(r=>stat(r)==fl[page]):rows;
 const chips=rows=>{const dn=rows.filter(r=>r.status=='Selesai').length,pc=rows.length?dn/rows.length*100:0;return`<div class=card><div class=row><small>${dn} dari ${rows.length} selesai</small><b>${Math.round(pc)}%</b></div><div class=bar><i style="width:${pc}%"></i></div></div><div class=tabs>${FC.map(c=>`<button class="${fl[page]==c?'on':''}" onclick="fl[page]='${c}';render()"><b>${rows.filter(r=>c=='Semua'||stat(r)==c).length}</b><small style="color:inherit">${c}</small></button>`).join('')}</div>`};
@@ -305,6 +311,356 @@ async function recV(){if(!VM?.rec_blob)return alert('Recovery Key belum pernah d
  try{const{pw}=await unsealK(await dkey($('#rkin').value.trim().toUpperCase().replace(/-/g,''),ub(VM.rec_salt)),VM.rec_blob);VK=await dkey(pw,ub(VM.salt));armV();
   $('#mod').innerHTML=`<div class=modal><div><h3>Berhasil dipulihkan</h3><p>Master Password kamu:</p><div class=card style="font:700 16px monospace;word-break:break-all">${esc(pw)}</div><small>Catat dulu, lalu buka vault.</small><br><button class=pri onclick="closeM();render()">Buka Vault</button></div></div>`}catch(e){alert('Recovery Key salah')}}
 async function resetV(){if(!confirm('Hapus SEMUA akun tersimpan di vault dan mulai dari nol? Tidak bisa dibatalkan.'))return;await sb.from('vault_items').delete().eq('user_id',user.id);await sb.from('vault_meta').delete().eq('user_id',user.id);VK=null;VM=null;closeM();render()}
+/* Berkas kuliah */
+const DOCUMENT_CATEGORIES = ['Materi', 'Catatan', 'Tugas', 'Laporan', 'E-book', 'Referensi', 'Ujian', 'Administrasi'];
+const DOCUMENT_LIMIT = 20_000_000;
+const documentTable = () => sb.from('campus_documents');
+const documentBucket = () => sb.storage.from('campus-berkas');
+const documentPath = id => user.id + '/' + id + '.pdf';
+const documentFilters = {query: '', semester: '', course: '', category: ''};
+let documentRows = [];
+let documentTask = null;
+let documentTaskRows = [];
+let documentPageRequest = 0;
+let documentDialogRequest = 0;
+const documentOption = (value, label, selected) =>
+  `<option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`;
+
+function documentError(error) {
+  if (['PGRST205', '42P01'].includes(error?.code)) {
+    return 'Menu Berkas belum diaktifkan di Supabase. Jalankan update7-berkas.sql.';
+  }
+  return error?.message || 'Terjadi kesalahan. Coba lagi.';
+}
+
+async function readDocuments(taskId) {
+  const rows = [];
+  const batchSize = 500;
+  for (let offset = 0; ; offset += batchSize) {
+    let query = documentTable().select('*').eq('user_id', user.id)
+      .order('created_at', {ascending: false}).order('id', {ascending: false});
+    if (taskId) query = query.eq('task_id', taskId);
+    const {data, error} = await query.range(offset, offset + batchSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < batchSize) return rows;
+  }
+}
+
+async function pgDocuments(a) {
+  const request = ++documentPageRequest;
+  if (!navigator.onLine) {
+    a.innerHTML = '<div class=card><h3>Berkas</h3><p>Sambungkan internet untuk membuka atau mengunggah PDF.</p></div>';
+    return;
+  }
+  try {
+    const rows = await readDocuments();
+    if (page !== 'documents' || request !== documentPageRequest) return;
+    documentRows = rows;
+    a.innerHTML = `<div class=row><h2>Berkas</h2>
+      <button class=pri onclick="documentForm()">${I('plus',18)} Unggah PDF</button></div>
+      <div class="card document-filters">
+        <label>Cari judul atau nama file<input type=search id=document-query value="${esc(documentFilters.query)}" oninput="filterDocuments()"></label>
+        <div class=document-grid>
+          <label>Semester<select id=document-semester-filter onchange="filterDocuments(true)"></select></label>
+          <label>Mata kuliah<select id=document-course-filter onchange="filterDocuments()"></select></label>
+          <label>Kategori<select id=document-category-filter onchange="filterDocuments()">
+            ${documentOption('', 'Semua kategori', documentFilters.category)}
+            ${DOCUMENT_CATEGORIES.map(v => documentOption(v, v, documentFilters.category)).join('')}
+          </select></label>
+        </div>
+      </div><div id=document-list></div>`;
+    const semesters = [...new Set(rows.map(row => row.semester))].sort((a, b) => a - b);
+    if (!semesters.includes(Number(documentFilters.semester))) documentFilters.semester = '';
+    $('#document-semester-filter').innerHTML = documentOption('', 'Semua semester', documentFilters.semester) +
+      semesters.map(v => documentOption(v, 'Semester ' + v, documentFilters.semester)).join('');
+    filterDocuments(true);
+  } catch (error) {
+    if (page === 'documents' && request === documentPageRequest) {
+      a.innerHTML = `<div class=card><h3>Berkas</h3><p>${esc(documentError(error))}</p>
+        <button onclick="render()">Coba lagi</button></div>`;
+    }
+  }
+}
+
+function filterDocuments(resetCourses = false) {
+  documentFilters.query = $('#document-query').value;
+  documentFilters.semester = $('#document-semester-filter').value;
+  documentFilters.category = $('#document-category-filter').value;
+  const scoped = documentRows.filter(row => !documentFilters.semester || row.semester === Number(documentFilters.semester));
+  const courseSelect = $('#document-course-filter');
+  if (resetCourses) {
+    const courses = [...new Set(scoped.map(row => row.course_name || ''))].sort((a, b) => a.localeCompare(b, 'id'));
+    courseSelect.innerHTML = documentOption('', 'Semua mata kuliah', documentFilters.course) +
+      courses.map(name => documentOption('course:' + name, name || 'Umum', documentFilters.course)).join('');
+  }
+  documentFilters.course = courseSelect.value;
+  const query = documentFilters.query.trim().toLocaleLowerCase('id');
+  const matches = scoped.filter(row =>
+    (!documentFilters.course || 'course:' + (row.course_name || '') === documentFilters.course) &&
+    (!documentFilters.category || row.category === documentFilters.category) &&
+    [row.title, row.file_name].some(value => value.toLocaleLowerCase('id').includes(query)));
+  $('#document-list').innerHTML = matches.map(row => documentCard(row, false)).join('') ||
+    (documentRows.length ? '<p class=sub>Tidak ada berkas yang cocok dengan filter.</p>' : '<p class=sub>Belum ada PDF yang diunggah.</p>');
+}
+
+function documentCard(row, inTask) {
+  const task = (cache.tasks || []).find(item => item.id === row.task_id);
+  const info = [row.category, 'Semester ' + row.semester, row.course_name || 'Umum'];
+  if (!inTask && task) info.push(task.title);
+  const idArg = `'${row.id}', ${inTask}`;
+  const actions = row.state === 'ready'
+    ? `<button class=ic onclick="openDocument('${row.id}')">Buka</button>
+       <button class=ic onclick="openDocument('${row.id}', true)">Unduh</button>
+       <button class=ic onclick="shareDocument('${row.id}', this)">Bagikan</button>
+       <button class=ic onclick="documentForm(${idArg})">Edit</button>`
+    : row.state === 'pending'
+      ? `<button class=ic onclick="documentForm(${idArg})">Lanjutkan unggah</button>` : '';
+  const status = {pending: ' · Unggahan belum selesai', deleting: ' · Penghapusan belum selesai'}[row.state] || '';
+  return `<article class="card document-card">
+    <h3>${esc(row.title)}</h3><p class=sub>${esc(info.join(' · '))}</p>
+    <p class=sub>${esc(row.file_name)} · ${new Intl.NumberFormat('id-ID', {maximumFractionDigits: 1}).format(row.file_size / 1000)} KB${status}</p>
+    <div class=document-actions>${actions}<button class=ic onclick="deleteDocument(${idArg}, this)">Hapus</button></div>
+  </article>`;
+}
+
+function documentDialog(title, body) {
+  $('#mod').innerHTML = `<div class=modal><div role=dialog aria-modal=true aria-labelledby=document-dialog-title>
+    <h3 id=document-dialog-title>${esc(title)}</h3>${body}</div></div>`;
+}
+
+function closeDocumentDialog() {
+  documentDialogRequest++;
+  documentTask = null;
+  documentTaskRows = [];
+  closeM();
+}
+
+async function taskDocuments(id) {
+  const task = (cache.tasks || []).find(row => row.id === id) || (documentTask?.id === id ? documentTask : null);
+  if (!task) return alert('Tugas ini sudah tidak tersedia.');
+  documentTask = task;
+  documentTaskRows = [];
+  const request = ++documentDialogRequest;
+  documentDialog('Berkas · ' + task.title, '<p>Memuat…</p><button onclick="closeDocumentDialog()">Tutup</button>');
+  try {
+    if (!navigator.onLine) throw new Error('Sambungkan internet untuk membuka berkas.');
+    const rows = await readDocuments(id);
+    if (request !== documentDialogRequest) return;
+    documentTaskRows = rows;
+    documentDialog('Berkas · ' + task.title,
+      `<div class=document-actions><button class=pri onclick="documentForm(null, true)">Unggah PDF</button>
+      <button onclick="closeDocumentDialog()">Tutup</button></div>
+      ${documentTaskRows.map(row => documentCard(row, true)).join('') || '<p class=sub>Belum ada PDF untuk tugas ini.</p>'}`);
+  } catch (error) {
+    if (request === documentDialogRequest) {
+      documentDialog('Berkas · ' + task.title, `<p>${esc(documentError(error))}</p><button onclick="closeDocumentDialog()">Tutup</button>`);
+    }
+  }
+}
+
+function schoolDocumentCourses() {
+  return [...(cache.courses || []).map(row => ({name: row.name, semester: Number(row.semester)})),
+    ...(cache.grades || []).map(row => ({name: row.course_name, semester: Number(row.semester)}))]
+    .filter(row => row.name && row.name.length <= 300 && row.semester >= 1 && row.semester <= 99);
+}
+
+function fillDocumentCourses(selected = '') {
+  const form = $('#document-form');
+  const semester = Number(form.elements.semester.value);
+  const names = [...new Set(schoolDocumentCourses().filter(row => row.semester === semester).map(row => row.name))];
+  if (selected && !names.includes(selected)) names.push(selected);
+  names.sort((a, b) => a.localeCompare(b, 'id'));
+  form.elements.course_name.innerHTML = documentOption('', 'Umum', selected) +
+    names.map(name => documentOption(name, name, selected)).join('');
+}
+
+function documentForm(id = null, inTask = false) {
+  const row = id && (inTask ? documentTaskRows : documentRows).find(item => item.id === id);
+  if (id && !row) return alert('Berkas sudah tidak tersedia. Muat ulang daftar.');
+  const task = inTask ? documentTask : null;
+  const taskOptions = [...(cache.tasks || [])];
+  if (task && !taskOptions.some(item => item.id === task.id)) taskOptions.push(task);
+  const initialTask = row ? row.task_id : task?.id;
+  if (initialTask && !taskOptions.some(item => item.id === initialTask)) {
+    taskOptions.push({id: initialTask, title: 'Tugas terkait'});
+  }
+  const preferredSemester = Number(semesterPrefs().semester) || 1;
+  const taskCourse = task?.course?.trim() || '';
+  const taskSemesters = [...new Set(schoolDocumentCourses()
+    .filter(item => item.name.toLocaleLowerCase('id') === taskCourse.toLocaleLowerCase('id')).map(item => item.semester))];
+  const inferredSemester = taskSemesters.includes(preferredSemester) || taskSemesters.length !== 1
+    ? preferredSemester : taskSemesters[0];
+  const upload = row?.state !== 'ready';
+  const documentId = row?.id || crypto.randomUUID();
+  documentDialog(upload ? 'Unggah PDF' : 'Edit berkas', `<form id=document-form>
+    <label>Judul<input name=title maxlength=180 required value="${esc(row?.title || '')}"></label>
+    <div class=document-grid>
+      <label>Semester<input name=semester type=number min=1 max=99 step=1 required value="${row?.semester || inferredSemester}"
+        onchange="fillDocumentCourses()"></label>
+      <label>Mata kuliah<select name=course_name></select></label>
+      <label>Kategori<select name=category>${DOCUMENT_CATEGORIES.map(value =>
+        documentOption(value, value, row?.category || (task ? 'Tugas' : 'Materi'))).join('')}</select></label>
+    </div>
+    <label>Tugas terkait<select name=task_id>${documentOption('', 'Tanpa tugas', initialTask || '')}
+      ${taskOptions.map(item => documentOption(item.id, item.title, initialTask)).join('')}</select></label>
+    ${upload ? '<label>File PDF<input name=pdf type=file accept=".pdf,application/pdf" required><small>Maksimal 20 MB.</small></label>' : ''}
+    <p class=sub id=document-form-message role=status></p>
+    <div class=document-actions><button class=pri type=submit>${upload ? 'Unggah' : 'Simpan'}</button>
+      <button type=button id=document-cancel>Batal</button></div>
+    </form>`);
+  const form = $('#document-form');
+  const canonicalName = schoolDocumentCourses().find(item => item.semester === inferredSemester &&
+    item.name.toLocaleLowerCase('id') === taskCourse.toLocaleLowerCase('id'))?.name;
+  fillDocumentCourses(row ? row.course_name : (canonicalName || taskCourse));
+  const back = () => {
+    if (task) return taskDocuments(task.id);
+    closeDocumentDialog();
+    if (page === 'documents') render();
+  };
+  $('#document-cancel').onclick = back;
+  if (upload) {
+    form.elements.pdf.onchange = () => {
+      if (!form.elements.title.value.trim() && form.elements.pdf.files[0]) {
+        form.elements.title.value = form.elements.pdf.files[0].name.replace(/\.pdf$/i, '').slice(0, 180);
+      }
+    };
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const submit = form.querySelector('[type=submit]');
+    if (submit.disabled) return;
+    const message = $('#document-form-message');
+    const fields = form.elements;
+    const file = fields.pdf?.files[0];
+    const metadata = {
+      title: fields.title.value.trim(), semester: Number(fields.semester.value),
+      course_name: fields.course_name.value, category: fields.category.value, task_id: fields.task_id.value || null
+    };
+    const cancellation = $('#document-cancel');
+    submit.disabled = cancellation.disabled = true;
+    message.textContent = upload ? 'Menyiapkan unggahan…' : 'Menyimpan…';
+    try {
+      if (!navigator.onLine) throw new Error('Sambungkan internet, lalu coba lagi.');
+      if (!metadata.title) throw new Error('Judul wajib diisi.');
+      if (upload) {
+        if (!file || !file.size || file.size > DOCUMENT_LIMIT ||
+            !/\.pdf$/i.test(file.name) || !(await file.slice(0, 1024).text()).includes('%PDF-')) {
+          throw new Error('Pilih file PDF yang valid, maksimal 20 MB.');
+        }
+        metadata.file_name = Array.from(file.name).slice(0, 255).join('');
+        metadata.file_size = file.size;
+        const prepared = await documentTable().upsert({id: documentId, ...metadata}, {onConflict: 'id', ignoreDuplicates: true});
+        if (prepared.error) throw prepared.error;
+        const draft = await documentTable().update(metadata).eq('id', documentId).eq('state', 'pending').select('id');
+        if (draft.error) throw draft.error;
+        if (!draft.data.length) throw new Error('Unggahan ini sudah diproses. Tutup formulir dan buka ulang daftar.');
+        message.textContent = 'Mengunggah PDF…';
+        const result = await documentBucket().upload(documentPath(documentId), file, {contentType: 'application/pdf', upsert: true});
+        if (result.error) throw result.error;
+        const saved = await documentTable().update({state: 'ready'}).eq('id', documentId).eq('state', 'pending').select('id');
+        if (saved.error) throw saved.error;
+        if (!saved.data.length) throw new Error('Status unggahan sudah berubah. Tutup formulir dan buka ulang daftar.');
+      } else {
+        const saved = await documentTable().update(metadata).eq('id', documentId).eq('state', 'ready').select('id');
+        if (saved.error) throw saved.error;
+        if (!saved.data.length) throw new Error('Berkas sudah tidak tersedia.');
+      }
+      toast(upload ? 'PDF tersimpan' : 'Berkas diperbarui');
+      if (form.isConnected) await back();
+    } catch (error) {
+      message.textContent = documentError(error);
+    } finally {
+      submit.disabled = cancellation.disabled = false;
+    }
+  };
+}
+
+async function openDocument(id, download = false) {
+  const row = [...documentTaskRows, ...documentRows].find(item => item.id === id && item.state === 'ready');
+  if (!row) return alert('Berkas belum tersedia.');
+  const tab = download ? null : window.open('', '_blank');
+  if (tab) {
+    tab.opener = null;
+    tab.document.body.textContent = 'Membuka PDF…';
+  }
+  try {
+    const {data, error} = await documentBucket().createSignedUrl(documentPath(id), 300,
+      download ? {download: row.file_name} : {});
+    if (error) throw error;
+    if (tab && !tab.closed) tab.location.replace(data.signedUrl);
+    else {
+      const link = document.createElement('a');
+      link.href = data.signedUrl;
+      if (!download) link.rel = 'noreferrer';
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
+  } catch (error) {
+    tab?.close();
+    alert(documentError(error));
+  }
+}
+
+async function shareDocument(id, button) {
+  if (button.parentElement.querySelector('.document-share')) return;
+  button.disabled = true;
+  try {
+    const {data, error} = await documentBucket().createSignedUrl(documentPath(id), 900);
+    if (error) throw error;
+    if (!button.isConnected) return;
+    const box = document.createElement('div');
+    box.className = 'document-share';
+    box.innerHTML = '<label>Link berlaku 15 menit untuk siapa pun yang menerimanya.<input readonly></label>' +
+      '<div class=document-actions><button>Salin link</button><button>Tutup</button></div>';
+    const field = box.querySelector('input');
+    field.value = data.signedUrl;
+    field.onclick = () => field.select();
+    const [copy, close] = box.querySelectorAll('button');
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        toast('Link disalin');
+      } catch {
+        field.focus();
+        field.select();
+      }
+    };
+    close.onclick = () => box.remove();
+    button.parentElement.append(box);
+    field.focus();
+    field.select();
+  } catch (error) {
+    alert(documentError(error));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteDocument(id, inTask, button) {
+  if (!confirm('Hapus PDF ini dari Campus Tracker?')) return;
+  const taskId = inTask ? documentTask?.id : null;
+  button.disabled = true;
+  try {
+    const mark = await documentTable().update({state: 'deleting'}).eq('id', id).select('id');
+    if (mark.error) throw mark.error;
+    if (mark.data.length) {
+      const removed = await documentBucket().remove([documentPath(id)]);
+      if (removed.error && String(removed.error.statusCode) !== '404') throw removed.error;
+      const result = await documentTable().delete().eq('id', id).eq('state', 'deleting');
+      if (result.error) throw result.error;
+    }
+    toast('Berkas dihapus');
+  } catch (error) {
+    alert(documentError(error));
+  } finally {
+    button.disabled = false;
+    if (button.isConnected && taskId) taskDocuments(taskId);
+    else if (page === 'documents') render();
+  }
+}
+
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 Promise.race([boot(),new Promise((_,r)=>setTimeout(()=>r(new Error('Koneksi ke Supabase terlalu lama. Cek internet lalu muat ulang.')),15000))]).catch(e=>showErr(e.message||JSON.stringify(e)));
 </script></body></html>

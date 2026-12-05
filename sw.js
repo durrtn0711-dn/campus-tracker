@@ -1,4 +1,4 @@
-const C='ct-v11-1';
+const C='ct-v12-berkas-1';
 const SHELL=['./','index.html','config.js','offline.js','push.js','push-config.js','manifest.json','icon-192.png','icon-512.png'];
 const CDN='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(C);await c.addAll(SHELL);await c.add(CDN);await self.skipWaiting()})()));
