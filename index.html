@@ -81,7 +81,7 @@ nav button{text-align:center}
 </style></head><body>
 <div id="topbar" hidden><span>Campus Tracker · V12</span><small id="syncstatus"></small></div><div id="subnav" hidden></div><main id="app">Memuat…</main><nav id="nav" hidden></nav><div id="mod"></div>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="supabase-2.45.4.min.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec="></script>
 <script src="offline.js"></script><script src="push-config.js"></script><script src="push.js"></script>
 <script>
 const showErr=m=>{document.getElementById('app').innerHTML='<div class=card><h3>⚠ Aplikasi gagal dimuat</h3><p>'+String(m).replace(/</g,'&lt;')+'</p><small>Cek config.js dan pastikan update1.sql sudah dijalankan.</small><br><br><button class=pri onclick=location.reload()>Muat ulang</button></div>'};
